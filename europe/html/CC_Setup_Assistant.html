@@ -173,6 +173,19 @@ table.calendar button.cell:hover{background:color-mix(in srgb,var(--ink) 18%,whi
 .modebar .room-link input{flex:1 1 18em;min-width:0;font-size:9.4pt}
 .modebar .invite{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;border-top:1px solid var(--rule);padding-top:8px}
 .modebar .invite p{flex-basis:100%;margin:0}
+.fresh{animation:arrive .45s ease-out}
+.result.fresh{animation:arrive .45s ease-out,wash 2.4s ease-out}
+.step.arrive{animation:arrive .35s ease-out}
+@keyframes arrive{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes wash{0%,30%{background:color-mix(in srgb,var(--red) 14%,transparent)}100%{background:transparent}}
+.die.landed{animation:land .3s ease-out}
+@keyframes land{0%{transform:scale(1.2)}100%{transform:scale(1)}}
+.rolling-panel{min-height:46px;scroll-margin-bottom:64px}
+.rolling-panel button{margin-left:auto;font-weight:400;font-size:9pt}
+.background{border:1px solid var(--rule);border-left:3px solid var(--ink);padding:6px 10px 4px;margin:4px 0 8px;font:9.8pt/1.45 'CC Serif',serif;color:#222}
+.background p{margin:0 0 4px}
+.background .terrain{font:9.6pt/1.35 'CC Narrow',sans-serif;color:var(--grey)}
+@media (prefers-reduced-motion:reduce){.fresh,.result.fresh,.step.arrive,.die.landed{animation:none}}
 .form-line{margin:6px 0}
 .form-line.print-only{display:none}
 .small.print-only{display:none}
@@ -1147,7 +1160,8 @@ const THEATER = 'eu';
 const PEER_SRC = 'vendor/peerjs.min.js';
 const SIDE = ['A', 'B'];
 const ui = { log: [], partial: null, seed: null, seedValid: false, decide: false, showTracker: false, busy: false,
-  room: null, net: null, link: '', note: '', inviting: false, pending: 0 };
+  room: null, net: null, link: '', note: '', inviting: false, pending: 0,
+  shown: 0, timer: null, ticker: null, anim: null, quiet: null, seen: null, view: null };
 const $ = id => document.getElementById(id);
 const h = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const arg = v => h(JSON.stringify(v));
@@ -1233,11 +1247,12 @@ function dieSvg(face, colored, extra) {
 }
 function facesHtml(roll, kind, extra) {
   roll = roll || [];
-  if (kind === 'two-digit') return dieSvg(roll[0], false, extra) + dieSvg(roll[1], true, extra) + (roll.length > 2 || ui.partial ? '<span class="then">then</span>' + dieSvg(roll[2], false, extra) : '');
-  if (kind === 'two-dice') return dieSvg(roll[0], false, extra) + dieSvg(roll[1], false, extra);
-  if (kind === 'two-dice-off') return '<span class="who">A</span>' + dieSvg(roll[0], false, extra) + '<span class="who">B</span>' + dieSvg(roll[1], false, extra);
-  if (kind === 'leader-dice') return dieSvg(roll[0], true, extra) + dieSvg(roll[1], false, extra);
-  return dieSvg(roll[0], false, extra);
+  const x = k => Array.isArray(extra) ? extra[k] : extra;
+  if (kind === 'two-digit') return dieSvg(roll[0], false, x(0)) + dieSvg(roll[1], true, x(1)) + (roll.length > 2 || ui.partial ? '<span class="then">then</span>' + dieSvg(roll[2], false, x(2)) : '');
+  if (kind === 'two-dice') return dieSvg(roll[0], false, x(0)) + dieSvg(roll[1], false, x(1));
+  if (kind === 'two-dice-off') return '<span class="who">A</span>' + dieSvg(roll[0], false, x(0)) + '<span class="who">B</span>' + dieSvg(roll[1], false, x(1));
+  if (kind === 'leader-dice') return dieSvg(roll[0], true, x(0)) + dieSvg(roll[1], false, x(1));
+  return dieSvg(roll[0], false, x(0));
 }
 function diceWidget(s, next, caption) {
   const kind = next.need;
@@ -1270,14 +1285,17 @@ function parseDice(text, kind, partial) {
 function randomDice(n) { const out = []; for (let i = 0; i < n; i++) out.push(1 + Math.floor(Math.random() * 6)); return out; }
 
 /* ---------- committing an entry ---------- */
-function commitRoll(next, roll) {
+function commitRoll(next, roll, fixed) {
   const key = next.step + ':' + (next.side == null ? '' : next.side) + ':' + (next.purpose || '');
   if (next.need === 'two-digit' && roll.length === 2) {
     const found = E.lookup(next.rows, E.twoDigit(roll[0], roll[1]));
     if (found.needFace) { ui.partial = { key, roll }; render(); return; }
   }
   ui.partial = null;
-  push(entryFor(next, { roll }));
+  const entry = entryFor(next, { roll });
+  /* Dice already on screen (typed in, or the first two of three) are not rolled again in the reveal. */
+  if (fixed) ui.quiet = { index: ui.log.length, entry: JSON.stringify(entry), fixed };
+  push(entry);
 }
 function push(entry) { commitEntries([entry]); }
 function commitEntries(entries) {
@@ -1291,8 +1309,7 @@ function commitEntries(entries) {
   ui.seedValid = false;
   ui.note = '';
   if (ui.room) { ui.room.rev++; sendState(); }
-  render();
-  scrollToCurrent();
+  reveal();
 }
 function truncateTo(length, fresh) {
   if (isGuest()) {
@@ -1300,11 +1317,11 @@ function truncateTo(length, fresh) {
     ui.pending = Date.now();
     return;
   }
-  ui.log = ui.log.slice(0, length);
+  setLog(ui.log.slice(0, length));
   ui.partial = null;
   ui.seedValid = false;
   if (ui.room) { ui.room.rev++; ui.note = backNote(ui.room.player, fresh); sendState(); }
-  render();
+  reveal();
 }
 function animateThen(key, kind, done) {
   const box = document.querySelector(`[data-dice="${CSS.escape(key)}"] .faces`);
@@ -1316,8 +1333,107 @@ function animateThen(key, kind, done) {
   const timer = setInterval(() => {
     const faces = ui.partial ? ui.partial.roll.concat(randomDice(1)) : randomDice(count);
     box.innerHTML = facesHtml(faces, kind, 'rolling');
-    if (++ticks >= 5) { clearInterval(timer); ui.busy = false; done(); }
-  }, 65);
+    if (++ticks >= PACE.tumble / PACE.frame) { clearInterval(timer); ui.busy = false; done(); }
+  }, PACE.frame);
+}
+
+/* ---------- paced reveal: new entries reach the screen one at a time ---------- */
+const PACE = { frame: 75, tumble: 900, land: 350, after: 350, rejected: 900, choice: 700, ack: 400, campaign: 1200 };
+const DICE = ['two-digit', 'two-dice', 'two-dice-off', 'leader-dice', 'die'];
+const SKIP = '<button class="primary" data-action="skip">Show the rest now</button>';
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+function calm() { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+function revealing() { return ui.shown < ui.log.length; }
+function stopReveal() {
+  clearTimeout(ui.timer); clearInterval(ui.ticker);
+  ui.timer = null; ui.ticker = null; ui.anim = null;
+}
+function skipReveal() { stopReveal(); ui.shown = ui.log.length; ui.quiet = null; render(); }
+/* A changed log keeps on screen only the entries it shares with what is already shown. */
+function setLog(log) {
+  let k = 0;
+  while (k < ui.shown && k < log.length && same(ui.log[k], log[k])) k++;
+  if (k < ui.shown || !same(ui.log[k], log[k])) stopReveal();
+  ui.log = log;
+  ui.shown = k;
+}
+function hold(ms, then) { ui.timer = setTimeout(() => { ui.timer = null; then(); }, calm() ? Math.min(ms, 450) : ms); }
+function reveal() {
+  if (ui.timer || ui.ticker) return;
+  if (!revealing()) { ui.shown = ui.log.length; render(); return; }
+  advance();
+}
+function advance() {
+  if (!revealing() || document.hidden) { stopReveal(); ui.shown = ui.log.length; ui.quiet = null; render(); scrollToCurrent(); return; }
+  const i = ui.shown, e = ui.log[i];
+  const need = E.replay(data, ui.log.slice(0, i)).next.need;
+  if (Array.isArray(e.roll) && DICE.includes(need)) { tumble(i, e, need); return; }
+  ui.shown = i + 1;
+  render(); follow();
+  const bare = Object.keys(e).every(key => key === 'step' || key === 'side' || key === 'purpose');
+  hold((bare ? PACE.ack : PACE.choice) + (e.step === 'campaign' ? PACE.campaign : 0), advance);
+}
+/* The dice tumble and land on the entry's faces, then its result pops in. A third die waits for the first two. */
+function tumble(i, e, kind) {
+  const roll = e.roll;
+  let fixed = 0;
+  if (ui.quiet && ui.quiet.index === i && ui.quiet.entry === JSON.stringify(e)) fixed = Math.min(ui.quiet.fixed, roll.length);
+  ui.quiet = null;
+  const stages = kind === 'two-digit' && roll.length === 3 && fixed < 2 ? [2, 3] : [roll.length];
+  const finish = () => {
+    ui.anim = null;
+    ui.shown = i + 1;
+    render(); follow();
+    const last = ui.view.rolls[ui.view.rolls.length - 1];
+    /* A rejected roll leaves its notice up a moment; an accepted campaign leaves time for its background. */
+    hold(PACE.after + (last && last.rejected ? PACE.rejected : e.step === 'campaign' ? PACE.campaign : 0), advance);
+  };
+  const stage = k => {
+    if (k >= stages.length) { finish(); return; }
+    const upto = stages[k], from = k ? stages[k - 1] : fixed;
+    ui.anim = { kind, roll, upto, from, rolling: from < upto && !calm() };
+    render(); follow();
+    if (!ui.anim.rolling) { hold(from < upto ? PACE.land : 0, () => stage(k + 1)); return; }
+    let ticks = 0;
+    ui.ticker = setInterval(() => {
+      if (++ticks < PACE.tumble / PACE.frame) { paint(); return; }
+      clearInterval(ui.ticker); ui.ticker = null;
+      ui.anim.rolling = false; paint();
+      hold(PACE.land, () => stage(k + 1));
+    }, PACE.frame);
+  };
+  stage(0);
+}
+function animFaces(a) {
+  const faces = a.roll.slice(0, a.upto).map((v, k) => k >= a.from && a.rolling ? 1 + Math.floor(Math.random() * 6) : v);
+  return facesHtml(faces, a.kind, faces.map((v, k) => k < a.from ? '' : a.rolling ? 'rolling' : 'landed'));
+}
+function paint() {
+  const box = document.querySelector('#rolling .faces');
+  if (box && ui.anim) box.innerHTML = animFaces(ui.anim);
+}
+function rollingPanel(s) {
+  const n = s.next;
+  let faces = '', notice = '';
+  if (DICE.includes(n.need)) {
+    const rolls = s.rolls.filter(r => r.step === n.step && r.side === n.side);
+    const last = rolls.length ? rolls[rolls.length - 1] : null;
+    faces = ui.anim ? animFaces(ui.anim) : facesHtml(last && last.rejected ? last.roll : null, n.need);
+    if (last && last.rejected) notice = `<p class="notice">${h(rollText(last.roll, n.need))}: ${h(last.rejected)}</p>`;
+  }
+  return `<div class="dice rolling-panel" id="rolling">${faces ? `<div class="faces">${faces}</div>` : ''}<button data-action="skip">Show the rest now</button></div>${notice}`;
+}
+/* Keep the newest result in view while the page rolls. */
+function follow() {
+  const fresh = document.querySelectorAll('#steps .fresh');
+  const el = $('rolling') || fresh[fresh.length - 1];
+  if (!el) return;
+  const r = el.getBoundingClientRect();
+  if (r.bottom > window.innerHeight || r.top < 0) el.scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' });
+}
+function backgroundHtml(camp, fresh) {
+  if (!camp.history) return '';
+  return `<div class="background${fresh}"><p>${h(camp.history)}</p>` + (camp.terrain ? `<p class="terrain"><b>Terrain:</b> ${h(camp.terrain)}</p>` : '') + '</div>';
 }
 
 /* ---------- summaries of each printed step ---------- */
@@ -1646,16 +1762,17 @@ function ledgerHtml(s) {
 
 /* ---------- mode bar, summary text ---------- */
 function modebar(s) {
+  const busy = revealing();
   if (ui.room) {
     const blocked = s.complete || !!gate(s) || s.next.need === 'decision' || s.next.need === 'ack';
-    return `<button class="primary" data-action="auto" ${blocked ? 'disabled' : ''}>Roll on from here</button>` +
-      `<button data-action="new">New setup</button> <button data-action="print">Print tracker</button> <button data-action="copy">Copy summary</button>` + roomBar(s);
+    return (busy ? SKIP : `<button class="primary" data-action="auto" ${blocked ? 'disabled' : ''}>Roll on from here</button>`) +
+      `<button data-action="new" ${busy ? 'disabled' : ''}>New setup</button> <button data-action="print">Print tracker</button> <button data-action="copy">Copy summary</button>` + roomBar(s);
   }
   const seed = ui.seedValid ? `<span class="seed">Seed ${ui.seed}${ui.decide ? ', purchases decided by the page' : ''}</span>` : (ui.log.length ? '<span class="seed">Mixed rolls, no seed</span>' : '');
-  return `<button class="primary" data-action="auto" ${s.complete ? 'disabled' : ''}>${ui.log.length ? 'Roll on from here' : 'Roll it all'}</button>` +
-    `<label><input type="checkbox" data-input="decide" ${ui.decide ? 'checked' : ''}> Decide purchases for me</label>` +
-    `<button data-action="new">New setup</button> <button data-action="print">Print tracker</button> <button data-action="copy">Copy summary</button>` +
-    ` <button data-action="room-invite">Invite opponent</button>${seed}` + (ui.inviting ? invitePanel(s) : '');
+  return (busy ? SKIP : `<button class="primary" data-action="auto" ${s.complete ? 'disabled' : ''}>${ui.log.length ? 'Roll on from here' : 'Roll it all'}</button>`) +
+    `<label><input type="checkbox" data-input="decide" ${ui.decide ? 'checked' : ''} ${busy ? 'disabled' : ''}> Decide purchases for me</label>` +
+    `<button data-action="new" ${busy ? 'disabled' : ''}>New setup</button> <button data-action="print">Print tracker</button> <button data-action="copy">Copy summary</button>` +
+    ` <button data-action="room-invite" ${busy ? 'disabled' : ''}>Invite opponent</button>${seed}` + (ui.inviting && !busy ? invitePanel(s) : '');
 }
 function summaryText(s) {
   const lines = ['Combat Commander historical scenario generator, ' + data.edition + ' playtest'];
@@ -1717,12 +1834,13 @@ function joinRoom(code) {
   if (ui.net) ui.net.close();
   ui.net = null;
   ui.room = { code, role: 'guest', player: null, rev: -1, status: 'connecting' };
-  ui.log = []; ui.partial = null; ui.seed = null; ui.seedValid = false; ui.decide = false; ui.note = '';
+  setLog([]); ui.partial = null; ui.seed = null; ui.seedValid = false; ui.decide = false; ui.note = '';
   openLink();
 }
 function leaveRoom() {
   if (ui.net) ui.net.close();
   ui.net = null; ui.room = null; ui.note = ''; ui.pending = 0;
+  stopReveal(); ui.shown = ui.log.length;
   try { history.replaceState(null, '', location.pathname); } catch (e) { /* ignore */ }
   render();
 }
@@ -1738,28 +1856,28 @@ function hostReceive(msg) {
   if (msg.rev !== ui.room.rev) { sendState(); return; }
   const r = msg.t === 'propose' ? R.acceptEntries(E, data, THEATER, ui.log, msg.entries, guest) : R.acceptTruncate(ui.log, msg.length);
   if (!r.ok) { sendState(); return; }
-  ui.log = r.log;
+  setLog(r.log);
   ui.room.rev++;
   ui.seedValid = false;
   ui.note = msg.t === 'truncate' ? backNote(guest, msg.length === 0) : '';
   keepPartial();
   sendState();
-  render();
+  reveal();
 }
 function guestReceive(msg) {
   if (!msg || typeof msg !== 'object') return;
   if (msg.t === 'version' || ((msg.t === 'hello' || msg.t === 'state') && msg.version !== data.version)) { ui.room.status = 'version'; render(); return; }
   if (msg.t !== 'hello' && msg.t !== 'state') return;
   if (!Number.isInteger(msg.rev) || (msg.guest !== 0 && msg.guest !== 1) || !R.validLog(msg.log)) return;
-  const forward = msg.log.length > ui.log.length;
   ui.room.player = msg.guest;
   ui.room.rev = msg.rev;
-  ui.log = msg.log;
+  setLog(msg.log);
+  /* Joining shows the setup so far at once; later changes arrive one at a time. */
+  if (msg.t === 'hello') { stopReveal(); ui.shown = ui.log.length; }
   ui.note = typeof msg.note === 'string' ? msg.note.slice(0, 200) : '';
   ui.pending = 0;
   keepPartial();
-  render();
-  if (forward) scrollToCurrent();
+  reveal();
 }
 function keepPartial() {
   if (!ui.partial) return;
@@ -1803,13 +1921,13 @@ function runAuto() {
   ui.seedValid = empty;
   ui.partial = null;
   if (empty) { try { history.replaceState(null, '', '#seed=' + ui.seed + (ui.decide ? '&decide=1' : '')); } catch (e) { /* no history api */ } }
-  render();
-  scrollToCurrent();
+  reveal();
 }
 function handleClick(ev) {
   const button = ev.target.closest('[data-action]');
   if (!button || ui.busy) return;
   const action = button.dataset.action;
+  if (revealing() && !['skip', 'redo', 'undo', 'print', 'copy', 'room-leave', 'room-copy', 'room-share'].includes(action)) return;
   if (ui.pending && Date.now() - ui.pending < 4000 && !['print', 'copy', 'room-leave', 'room-copy', 'room-share'].includes(action)) return;
   const s = E.replay(data, ui.log);
   const next = s.next;
@@ -1818,7 +1936,11 @@ function handleClick(ev) {
     case 'roll': {
       const key = button.dataset.key;
       const partial = ui.partial && ui.partial.key === key ? ui.partial : null;
-      animateThen(key, next.need, () => commitRoll(next, partial ? partial.roll.concat(randomDice(1)) : randomDice(next.need === 'die' ? 1 : 2)));
+      if (partial) { commitRoll(next, partial.roll.concat(randomDice(1)), 2); return; }
+      const roll = randomDice(next.need === 'die' ? 1 : 2);
+      /* A two-digit roll that shares its result needs a third die: tumble here, then ask for it. */
+      if (next.need === 'two-digit' && E.lookup(next.rows, E.twoDigit(roll[0], roll[1])).needFace) { animateThen(key, next.need, () => commitRoll(next, roll)); return; }
+      commitRoll(next, roll);
       return;
     }
     case 'use': {
@@ -1827,7 +1949,7 @@ function handleClick(ev) {
       const partial = ui.partial && ui.partial.key === key ? ui.partial : null;
       const roll = parseDice(input ? input.value : '', next.need, partial);
       if (!roll) { input.classList.add('bad'); input.focus(); return; }
-      commitRoll(next, roll);
+      commitRoll(next, roll, roll.length);
       return;
     }
     case 'choose': ui.partial = null; push(entryFor(next, { choose: value })); return;
@@ -1854,6 +1976,7 @@ function handleClick(ev) {
     }
     case 'decide': { if (ui.room) return; ui.decide = true; runAuto(); return; }
     case 'auto': runAuto(); return;
+    case 'skip': skipReveal(); return;
     case 'redo': ui.partial = null; truncateTo(value); return;
     case 'undo': ui.partial = null; truncateTo(ui.log.length - 1); return;
     case 'room-invite': ui.inviting = !ui.inviting; render(); return;
@@ -1869,7 +1992,7 @@ function handleClick(ev) {
     case 'new': {
       if (ui.log.length && !window.confirm('Start a new setup? The current one is cleared.')) return;
       if (ui.room) { ui.partial = null; truncateTo(0, true); return; }
-      ui.log = []; ui.partial = null; ui.seed = null; ui.seedValid = false;
+      setLog([]); ui.partial = null; ui.seed = null; ui.seedValid = false;
       try { history.replaceState(null, '', location.pathname); } catch (e) { /* ignore */ }
       render();
       return;
@@ -1904,27 +2027,38 @@ function handleKey(ev) {
 
 /* ---------- render ---------- */
 function render() {
-  const s = E.replay(data, ui.log);
+  const log = revealing() ? ui.log.slice(0, ui.shown) : ui.log;
+  const s = E.replay(data, log);
+  ui.view = s;
   const current = currentStep(s.next);
   const first = {};
-  ui.log.forEach((e, i) => { const n = stepOf(e, ui.log, i); if (first[n] == null) first[n] = i; });
+  log.forEach((e, i) => { const n = stepOf(e, log, i); if (first[n] == null) first[n] = i; });
   $('modebar').innerHTML = modebar(s);
+  /* Whatever was not on screen at the last render pops in; nothing does on the first. */
+  const seen = ui.seen, now = new Set();
+  const mark = key => { now.add(key); return seen && !seen.has(key) ? ' fresh' : ''; };
   let html = '';
   if (s.error) html += `<div class="notice error"><b>The sequence stopped.</b> ${h(s.error)} <button data-action="undo">Remove the last entry</button></div>`;
-  if (ui.note) html += `<p class="notice ok">${h(ui.note)}</p>`;
+  if (ui.note) html += `<p class="notice ok${mark('note|' + ui.note)}">${h(ui.note)}</p>`;
   data.procedure.forEach((step, i) => {
     const n = i + 1;
     const status = s.complete || n < current ? 'done' : n === current ? 'current' : 'pending';
+    if (status === 'pending') return;
     const lines = summaryLines(n, s);
     let body = '';
     if (status === 'current') body += `<ol class="book">${step.sentences.map(t => `<li>${h(t)}</li>`).join('')}</ol>`;
-    body += lines.map(l => `<p class="result">${l}</p>`).join('');
-    if (n === 5 && status === 'done' && s.columns[0] && s.columns[1]) body += forcesHtml(s);
-    if (status === 'current' && !s.error) body += gate(s) || controls(s);
+    lines.forEach((l, k) => {
+      body += `<p class="result${mark(n + '|' + l)}">${l}</p>`;
+      if (n === 1 && k === 0 && s.campaign) body += backgroundHtml(s.campaign, mark('background|' + s.campaign.id));
+    });
+    if (n === 5 && status === 'done' && s.columns[0] && s.columns[1]) body += forcesHtml(s).replace('class="cols"', 'class="cols' + mark('forces') + '"');
+    if (status === 'current' && !s.error) body += revealing() ? rollingPanel(s) : gate(s) || controls(s);
     if (status === 'done' && n === 14 && s.complete) body += `<p class="form-line"><button class="primary" data-action="print">Print tracker</button> <button data-action="copy">Copy summary</button></p>`;
     const redo = status === 'done' && first[n] != null ? `<button class="redo" data-action="redo" data-arg="${first[n]}">Redo from here</button>` : '';
-    html += `<section class="step ${status}" id="step${n}"><h2 class="step"><span class="num">${n}</span><span class="title">${h(step.title)}</span>${redo}</h2>${body}</section>`;
+    const arrive = mark('step|' + n) ? ' arrive' : '';
+    html += `<section class="step ${status}${arrive}" id="step${n}"><h2 class="step"><span class="num">${n}</span><span class="title">${h(step.title)}</span>${redo}</h2>${body}</section>`;
   });
+  ui.seen = now;
   $('steps').innerHTML = html;
   $('tracker').innerHTML = trackerHtml(s);
   document.body.classList.toggle('show-tracker', ui.showTracker);
@@ -1933,6 +2067,7 @@ function render() {
 
 /* ---------- start ---------- */
 load();
+ui.shown = ui.log.length;
 const hash = new URLSearchParams(location.hash.replace(/^#/, ''));
 const roomCode = hash.get('room');
 if (roomCode && R.CODE.test(roomCode) && !(ui.room && ui.room.code === roomCode)) joinRoom(roomCode);
