@@ -166,6 +166,10 @@ table.calendar button.cell:hover{background:color-mix(in srgb,var(--ink) 18%,whi
 .card table.force.one{margin:2px 0 6px}
 .card table.force.one td{padding:1px 5px}
 .card table.force.one td.num{text-align:center;width:3.5em}
+.card table.force.three{margin:2px 0 6px}
+.card table.force.three th,.card table.force.three td{padding:1px 4px}
+.card table.force.three thead th{font-size:8.6pt;border-top:0;border-bottom:1px solid var(--ink)}
+.card table.force.three td.total{font-weight:700}
 .card .small{margin:0 0 5px}
 .card.own{border-width:2px}
 .waiting{font:10pt 'CC Narrow',sans-serif;margin:8px 0;padding:6px 10px;border:1px dashed var(--ink);color:var(--ink)}
@@ -502,6 +506,35 @@ function buyFortification(data, s, pkg) {
   if (pkg.mine_strength != null) s.mineStrength = pkg.mine_strength;
   s.fortifications.push(pkg);
   s.history.push({ event: 'fortification', side, package: pkg.id, vp: s.vp });
+}
+/* Every counter a side takes: the core column, then what it bought (supports, last call, the Defender's fortification markers,
+   Japanese Sighting markers). rows: one per counter type, core and bought counts; pieces: the physical pools, leaders included. */
+function counterList(data, s, side) {
+  const col = s.columns[side];
+  const rows = [], byName = {};
+  const row = (key, label) => byName[key] || (byName[key] = rows[rows.push({ name: key, label, core: 0, bought: 0 }) - 1]);
+  const pieces = {};
+  const add = allocation => { for (const [pool, n] of Object.entries(allocation || {})) pieces[pool] = (pieces[pool] || 0) + n; };
+  for (const [name, n] of Object.entries(col.composition)) row(name, labelOf(data, col.family, name)).core += n;
+  add((s.coreAllocations || [])[side]);
+  for (const p of s.purchases[side]) {
+    for (const [name, n] of Object.entries(p.composition)) row(name, labelOf(data, col.family, name)).bought += n;
+    add(p.allocated);
+  }
+  if (s.postures && s.postures[side] === 'Defend') {
+    for (const f of s.fortifications) for (const [name, n] of Object.entries(f.composition)) {
+      row('shared::' + name, name === 'Mines' && s.mineStrength ? 'Mines, Firepower ' + s.mineStrength : name).bought += n;
+      add({ ['shared::' + name]: n });
+    }
+  }
+  const sighting = side === 0 ? Math.max(col.sighting || 0, s.sighting || 0) : 0;
+  if (sighting) {
+    const r = row('shared::Sighting markers', 'Sighting markers');
+    r.core = col.sighting || 0;
+    r.bought = sighting - r.core;
+    add({ 'shared::Sighting markers': sighting });
+  }
+  return { rows, pieces, bought: rows.some(r => r.bought > 0) };
 }
 /* RS.18: the Japanese may buy Sighting markers at 1 VP each, up to eight in all counting those that came with the force. */
 function buySighting(s, count) {
@@ -982,7 +1015,7 @@ function entryFor(need, fields) {
 root.CCEngine = { windowFor, FAMILIES, MONTHS, YEAR_VP, INFILTRATORS, SIGHTING_LIMIT, BEACH_MAPS, dateStart, dateEnd, within, days, fmtDate, span,
   twoDigit, twoDigitLabel, lookup, lookupDie, index, component, labelOf, contents, periodOf, periodFor, eligibleContingents, deckFor,
   eligiblePairs, legalDays, columnFor, qualityFromRoll, sizeFromRoll, handSize, leaderModifier, leaderFaces, leaderDie, leaderDraw, allocate, supportAllowed,
-  eligibleSupports, supportReason, canBuy, available, lastCallSide, fortificationReason, postureFromVp, setupDepth, cardPlay, objectiveControls,
+  eligibleSupports, supportReason, canBuy, available, lastCallSide, fortificationReason, counterList, postureFromVp, setupDepth, cardPlay, objectiveControls,
   objectiveVp, nightApplies, infiltrators, leaderLabel, initial, nextNeed, apply, replay, summary, mulberry32, dieFrom, autoFill };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 </script><script>/* Two-player rooms for the setup assistants: which player owns each step, checks on what
@@ -1706,22 +1739,35 @@ function range(a, b) { const out = []; for (let v = a; v <= b; v++) out.push(v);
 function columnCard(s, side) {
   const col = s.columns[side];
   if (!col) return '';
-  const rows = Object.entries(col.composition).map(([name, n]) => `<tr><td>${h(E.labelOf(data, col.family, name))}</td><td class="num">${n}</td></tr>`).join('');
+  const list = E.counterList(data, s, side);
   const dash = v => v == null ? '-' : v;
-  const stats = [['Leaders', col.leaders], ['Discard', col.discard], ['Orders', col.orders], ['Surrender', dash(col.surrender)]].concat(col.sighting ? [['Sighting markers', col.sighting]] : []).map(([k, v]) => `<tr class="stat"><td>${k}</td><td class="num">${v}</td></tr>`).join('');
-  const pieces = s.coreAllocations ? `<p class="small"><b>Pieces to take:</b> ${h(allocationText(s.coreAllocations[side]))}</p>` : '';
+  const stats = [['Leaders', col.leaders], ['Discard', col.discard], ['Orders', col.orders], ['Surrender', dash(col.surrender)]];
   const own = ui.room && side === mySide(s);
   return `<div class="card${own ? ' own' : ''}"><h3>${own ? 'Your force: ' : ''}${h(sideName(s, side))}: ${h(s.formations[side].name)}, ${h(col.size)} ${h(col.quality)}</h3>` +
-    `<table class="force one"><colgroup><col style="width:72%"><col style="width:28%"></colgroup><tbody>${rows}${stats}<tr class="price"><td>Price = Initiative</td><td class="num">${col.price}</td></tr></tbody></table>` +
-    `<p class="small">Fate deck ${h(col.deck_family)}; leader table ${h(col.family)}.</p>${pieces}${boughtLines(s, side)}</div>`;
+    forceTable(list, stats, col.price) +
+    `<p class="small">Fate deck ${h(col.deck_family)}; leader table ${h(col.family)}.</p>${piecesLine(s, list)}${boughtLines(s, side)}</div>`;
 }
+/* The force table: core counters only until the side buys something, then Core, Bought and Total columns. */
+function forceTable(list, stats, price) {
+  const cell = v => v ? `<td class="num">${v}</td>` : '<td class="num dash">-</td>';
+  if (!list.bought) {
+    const rows = list.rows.map(r => `<tr><td>${h(r.label)}</td><td class="num">${r.core}</td></tr>`).join('');
+    const tail = stats.map(([k, v]) => `<tr class="stat"><td>${k}</td><td class="num">${v}</td></tr>`).join('');
+    return `<table class="force one"><colgroup><col style="width:72%"><col style="width:28%"></colgroup><tbody>${rows}${tail}<tr class="price"><td>Price = Initiative</td><td class="num">${price}</td></tr></tbody></table>`;
+  }
+  const rows = list.rows.map(r => `<tr><td>${h(r.label)}</td>${cell(r.core)}${cell(r.bought)}<td class="num total">${r.core + r.bought}</td></tr>`).join('');
+  const tail = stats.map(([k, v]) => `<tr class="stat"><td>${k}</td><td></td><td></td><td class="num">${v}</td></tr>`).join('');
+  return `<table class="force three"><colgroup><col style="width:49%"><col style="width:17%"><col style="width:17%"><col style="width:17%"></colgroup>` +
+    `<thead><tr><th></th><th class="num">Core</th><th class="num">Bought</th><th class="num">Total</th></tr></thead>` +
+    `<tbody>${rows}${tail}<tr class="price"><td>Price = Initiative</td><td></td><td></td><td class="num">${price}</td></tr></tbody></table>`;
+}
+function piecesLine(s, list) { return s.coreAllocations ? `<p class="small"><b>Pieces to take:</b> ${h(allocationText(list.pieces))}</p>` : ''; }
 /* What a side has bought so far, under its force card. */
 function boughtLines(s, side) {
   const L = [];
   const bought = s.purchases[side];
   if (bought.length) L.push(`<b>Supports:</b> ${h(bought.map(p => p.name).join(', '))} (cost ${bought.reduce((t, p) => t + p.price, 0)})`);
   if (s.postures && s.postures[side] === 'Defend' && s.fortifications.length) L.push(`<b>Fortifications:</b> ${h(s.fortifications.map(f => f.name).join(', '))} (cost ${s.fortSpent})`);
-  if (side === 0 && s.sightingDone && s.sighting) L.push(`<b>Sighting markers:</b> ${s.sighting}`);
   return L.map(l => `<p class="small">${l}</p>`).join('');
 }
 /* Japan is side 0; the players roll for which of them takes it. */
@@ -1777,7 +1823,8 @@ function trackerHtml(s) {
     ['Hand size and Orders', side => col(side) && (s.postures ? data.engagement.hand_sizes[s.postures[side]] + ', ' : '') + col(side).orders],
     ['Allied Surrender', side => side === 1 && col(1) ? (col(1).surrender == null ? '-' : col(1).surrender) : ''],
     ['Sighting markers', side => side === 0 && s.sightingDone ? s.sighting : ''],
-    ['Infiltrators', side => side === 0 && s.infiltratorsDone ? E.infiltrators(s) : '']
+    ['Infiltrators', side => side === 0 && s.infiltratorsDone ? E.infiltrators(s) : ''],
+    ['Counters to take', side => s.coreAllocations && h(allocationText(E.counterList(data, s, side).pieces))]
   ];
   const head = s.campaign ? `<p class="form-line"><b>Campaign</b> ${h(s.campaign.name)}${s.day ? ' <b>Date</b> ' + h(E.fmtDate(s.day)) : ''}${s.conditions && s.campaign.conditions.length ? ' <b>Conditions</b> ' + h(conditionText(s)) : ''}` +
     `${s.map != null ? ' <b>Map</b> ' + h(s.map) : ''}${s.orientation ? ', ' + h(s.orientation) : ''}${s.edge ? ' <b>Edges</b> Japan takes ' + s.edge : ''}${s.nightDone ? ' <b>' + (s.night ? 'Night' : 'Day') + '</b>' : ''}</p>` : '<p class="form-line dim">Nothing rolled yet.</p>';
@@ -1823,6 +1870,7 @@ function summaryText(s) {
     const L = summaryLines(i + 1, s).map(x => x.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"'));
     if (L.length) lines.push((i + 1) + '. ' + step.title + ': ' + L.join(' '));
   });
+  if (s.coreAllocations) for (const side of [0, 1]) lines.push(sideName(s, side) + ' counters to take: ' + allocationText(E.counterList(data, s, side).pieces) + '.');
   return lines.join('\n');
 }
 
@@ -2090,7 +2138,7 @@ function render() {
     });
     if (n === 5 && status === 'done' && s.columns[0] && s.columns[1]) body += forcesHtml(s).replace('class="cols"', 'class="cols' + mark('forces') + '"');
     if (status === 'current' && !s.error) body += revealing() ? rollingPanel(s) : gate(s) || controls(s);
-    if (status === 'done' && n === 14 && s.complete) body += `<p class="form-line"><button class="primary" data-action="print">Print tracker</button> <button data-action="copy">Copy summary</button></p>`;
+    if (status === 'done' && n === 14 && s.complete) body += forcesHtml(s).replace('class="cols"', 'class="cols' + mark('forces|end') + '"') + `<p class="form-line"><button class="primary" data-action="print">Print tracker</button> <button data-action="copy">Copy summary</button></p>`;
     const redo = status === 'done' && first[n] != null ? `<button class="redo" data-action="redo" data-arg="${first[n]}">Redo from here</button>` : '';
     const arrive = mark('step|' + n) ? ' arrive' : '';
     html += `<section class="step ${status}${arrive}" id="step${n}"><h2 class="step"><span class="num">${n}</span><span class="title">${h(step.title)}</span>${redo}</h2>${body}</section>`;
