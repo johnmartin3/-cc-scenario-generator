@@ -1,0 +1,106 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex, nofollow"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Scenario Record</title><style>@font-face{font-family:'CC Serif';src:url('fonts/PTSerif-Regular.ttf') format('truetype');font-weight:400;font-style:normal}@font-face{font-family:'CC Serif';src:url('fonts/PTSerif-Bold.ttf') format('truetype');font-weight:700;font-style:normal}@font-face{font-family:'CC Serif';src:url('fonts/PTSerif-Italic.ttf') format('truetype');font-weight:400;font-style:italic}@font-face{font-family:'CC Serif';src:url('fonts/PTSerif-BoldItalic.ttf') format('truetype');font-weight:700;font-style:italic}@font-face{font-family:'CC Narrow';src:url('fonts/PTSansNarrow-Regular.ttf') format('truetype');font-weight:400;font-style:normal}@font-face{font-family:'CC Narrow';src:url('fonts/PTSansNarrow-Bold.ttf') format('truetype');font-weight:700;font-style:normal}@font-face{font-family:'GFSDidot-Regular';src:url('fonts/GFSDidot-Regular.ttf') format('truetype')}@font-face{font-family:'LibreCaslonText-Bold';src:url('fonts/LibreCaslonText-Bold.ttf') format('truetype')}@font-face{font-family:'LibreFranklin-Bold';src:url('fonts/LibreFranklin-Bold.ttf') format('truetype')}@font-face{font-family:'OldStandardTT-Bold';src:url('fonts/OldStandardTT-Bold.ttf') format('truetype')}@font-face{font-family:'UnifrakturMaguntia-Book';src:url('fonts/UnifrakturMaguntia-Book.ttf') format('truetype')}.theme-generator{--ink:#000000;--display:'OldStandardTT-Bold'}.theme-germany{--ink:#000000;--display:'UnifrakturMaguntia-Book'}.theme-britain{--ink:#000000;--display:'LibreCaslonText-Bold'}.theme-france{--ink:#000000;--display:'GFSDidot-Regular'}.theme-america{--ink:#000000;--display:'LibreFranklin-Bold'}.theme-tracker{--ink:#000000;--display:'OldStandardTT-Bold'}
+:root{--paper:#fff;--ink:#000;--text:#111;--grey:#4d4d4d;--faint:#a3a3a3;--rule:#9c9c9c}
+*{box-sizing:border-box}
+body{margin:0;background:#d9d9d6;color:var(--text);font:10.5pt/1.45 'CC Serif',Georgia,serif}
+.page{width:8.5in;min-height:11in;margin:22px auto;padding:.5in .62in .45in;background:var(--paper);box-shadow:0 1px 4px rgba(0,0,0,.25);display:flex;flex-direction:column;border-top:5px double var(--ink)}
+.page>.body{flex:1}
+h1{font:normal 26pt/1.1 var(--display);color:var(--ink);margin:0 0 6px}
+h2{font:normal 14pt/1.2 var(--display);color:var(--ink);margin:16px 0 6px}
+p{margin:0 0 9px}
+.small,.meta,li.small{font:9.6pt/1.35 'CC Narrow',sans-serif}
+.meta{color:var(--grey);margin-bottom:12px}
+.pipe{color:var(--faint)}
+a{color:var(--ink)}
+.callout{background:color-mix(in srgb,var(--ink) 8%,white);border-left:3px solid var(--ink);padding:6px 10px}
+.note{border:1px solid var(--rule);padding:5px 8px}
+.crossref{font-style:italic;font-size:9.6pt}
+.masthead{display:grid;grid-template-columns:70px 1fr;gap:18px;align-items:center;border-bottom:3px solid var(--ink);padding-bottom:10px;margin-bottom:12px;box-shadow:0 4px 0 -3px var(--ink)}
+.masthead svg{width:66px;height:66px}
+.paper{font:700 10.5pt 'CC Narrow',sans-serif;color:var(--ink)}
+.paper span{font-weight:400;color:var(--grey);margin-left:.6em}
+.series{font:700 10.5pt 'CC Narrow',sans-serif;margin:2px 0}
+.masthead h1{font-size:34pt;margin:0}
+.subtitle{font-style:italic;font-size:12.5pt}
+.edition{font:9.4pt 'CC Narrow',sans-serif;color:var(--grey)}
+ul,ol{margin:0 0 10px;padding-left:20px}
+li{margin:0 0 3px}
+ul li::marker{color:var(--ink)}
+.step-list{margin-left:34px}
+h2.step{display:flex;gap:10px;align-items:center;margin-top:18px}
+h2.step .num{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--ink);color:#fff;font-size:13pt}
+ol.legend{list-style:none;padding:0;counter-reset:n}
+ol.legend li{counter-increment:n;padding-left:26px;position:relative;margin-bottom:5px}
+ol.legend li::before{content:counter(n);position:absolute;left:0;top:1px;width:17px;height:17px;border-radius:50%;background:var(--ink);color:#fff;font:700 9pt/17px 'CC Narrow',sans-serif;text-align:center}
+ol.checklist{font:9.8pt/2 'CC Narrow',sans-serif;padding-left:22px}
+.blank{display:inline-block;border-bottom:1px solid var(--grey);min-width:3.2em;margin:0 .4em}
+.box{display:inline-block;width:.8em;height:.8em;border:1px solid #000;vertical-align:-1px;margin:0 .3em}
+.form-line{font:9.8pt 'CC Narrow',sans-serif}
+.band{display:flex;justify-content:space-between;align-items:center;background:var(--ink);color:#fff;padding:3px 10px;margin:14px 0 8px}
+.band .label{font:13.5pt var(--display)}
+.band .dates{font:700 10.5pt 'CC Narrow',sans-serif}
+.quality{display:flex;align-items:flex-end;gap:14px;margin:6px 0 10px;font-family:'CC Narrow',sans-serif}
+.quality .q-label b{display:block;font-size:10.5pt}
+.quality .q-label span{font-size:8.4pt;color:var(--grey)}
+.quality .bands{display:flex}
+.quality .band-group{display:flex;flex-direction:column;align-items:center;margin-right:3px}
+.quality .band-group>span{font:700 8.6pt 'CC Narrow',sans-serif;border-bottom:1.5px solid var(--ink);width:100%;text-align:center;margin-bottom:2px}
+.quality .cells{display:flex}
+.quality i{font:normal 700 8.8pt/16px 'CC Narrow',sans-serif;width:21px;text-align:center;border:1px solid var(--ink);margin-left:-1px}
+.quality .Line i{background:color-mix(in srgb,var(--ink) 20%,white)}
+.quality .Elite i{background:var(--ink);color:#fff}
+.quality .q-size{margin-left:12px;padding-left:12px;border-left:1px solid var(--rule)}
+.quality .q-cards{margin-left:auto;display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--ink);min-width:2.9in}
+.quality .q-cards div{padding:1px 5px;border-left:1px solid var(--rule);border-top:1px solid var(--rule);white-space:nowrap}
+.quality .q-cards div:nth-child(odd){border-left:0}.quality .q-cards div:nth-child(-n+2){border-top:0}
+.quality .q-cards small{color:#6b6b6b;font-size:7.6pt}.quality .q-cards b{font-size:9.6pt}
+p.stage{font-style:italic;font-size:9.6pt;line-height:1.35}
+.maps{font-family:'CC Narrow',sans-serif;margin:4px 0 14px}.maps span{color:var(--grey);font-size:8.6pt}
+.maps div{display:flex;flex-wrap:wrap;gap:2px;margin-top:3px}.maps div span{display:flex;flex-direction:column;align-items:center;color:var(--grey);font-size:7.8pt}.maps i{font:normal 700 12.5pt/24px 'CC Narrow',sans-serif;width:24px;text-align:center;border:1.2px solid var(--ink);color:var(--ink)}
+.strip{display:grid;border:1.2px solid var(--ink);margin:4px 0 10px;font-family:'CC Narrow',sans-serif}
+.strip div{padding:3px 6px;border-left:1px solid var(--ink)}
+.strip div:first-child{border-left:0}
+.strip small{display:block;color:#6b6b6b;font-size:8pt}
+.strip b{font-size:11pt}
+table{width:100%;border-collapse:collapse;margin:5px 0 12px;font:9.6pt/1.3 'CC Narrow',sans-serif;table-layout:fixed}
+th,td{padding:3px 5px;vertical-align:middle;text-align:left;overflow-wrap:anywhere}
+thead th{background:color-mix(in srgb,var(--ink) 15%,white);border-top:1.6px solid var(--ink);border-bottom:1px solid var(--ink)}
+tbody tr:nth-child(even){background:color-mix(in srgb,var(--ink) 6.5%,white)}
+tbody tr:last-child td{border-bottom:1.4px solid var(--ink)}
+td.num,th.num{text-align:center}
+td.pg,th.pg{text-align:right;font-weight:700}
+td.roll{font-weight:700}
+td.dash{color:var(--faint)}
+tr.group td{border-top:1px solid var(--ink)}
+table.force thead th{background:none}
+table.force .groups th{color:var(--ink);text-align:center;border-top:2px solid var(--ink);border-bottom:0}
+table.force .quals th{font-weight:400;color:var(--grey);text-align:center;border-top:0}
+table.force .quals th:first-child{text-align:left}
+table.force td:not(:first-child){text-align:center}
+table.force .sep{border-left:1px solid var(--rule)}
+table.force tr.stat td{font-weight:700;background:none}
+table.force tr.stat.first td{border-top:1.2px solid var(--ink)}
+table.force tr.price td{font-weight:700;font-size:11pt;background:color-mix(in srgb,var(--ink) 16%,white);border-top:1.6px solid var(--ink)}
+table.force tr.price td:first-child{font-size:9.6pt}
+table.force tr.price small{display:block;font-weight:400;color:#3d3d3d;font-size:8.4pt}
+table.directory td{border-bottom:1px dotted var(--faint);background:none}
+table.form td{height:24px;border:1px solid var(--rule)}
+table.form td:first-child{border:0;background:color-mix(in srgb,var(--ink) 7%,white)}
+table.form thead th{background:var(--ink);color:#fff;text-align:center}
+figure.plate{border:1px solid var(--ink);padding:10px 14px;margin:6px 0 14px}
+figure.plate figcaption{font:8.4pt 'CC Narrow',sans-serif;color:#6b6b6b;margin-bottom:4px}
+figure.plate .sample{font-size:85%}
+p.label{font:700 10.5pt 'CC Narrow',sans-serif;margin:12px 0 2px}p.label span{font-weight:400;font-size:8.6pt;color:var(--grey);margin-left:.5em}
+table.calendar th,table.calendar td{text-align:center;font-size:8.4pt;border-left:1px solid var(--rule)}
+table.calendar th:first-child,table.calendar td:first-child{text-align:left;font-weight:700;border-left:0}
+table.calendar td.out{background:#e6e6e6}
+table.dense td{padding-top:1.5px;padding-bottom:1.5px}
+hr.divider{border:0;border-top:1.2px solid var(--ink);margin:12px 0 16px}
+.gap{height:6px}
+footer{display:flex;justify-content:space-between;align-items:end;border-top:1px solid var(--ink);margin-top:16px;padding-top:6px;font:8.4pt 'CC Narrow',sans-serif;color:var(--grey)}
+footer b{color:var(--ink)}
+footer .tab{background:var(--ink);color:#fff;font:700 14pt 'CC Narrow',sans-serif;padding:0 10px}
+.nav{max-width:8.5in;margin:16px auto 0;font:10pt 'CC Narrow',sans-serif}
+.index-list{columns:2;font-family:'CC Narrow',sans-serif}
+@media (max-width:8.7in){.page{width:auto;min-height:0;margin:10px;padding:16px}.strip{grid-template-columns:1fr 1fr!important}.masthead{grid-template-columns:48px 1fr}.masthead svg{width:48px;height:48px}table{font-size:8.6pt}.index-list{columns:1}}
+@media print{body{background:#fff}.nav{display:none}.page{box-shadow:none;margin:0;min-height:0;page-break-after:always}.page:last-child{page-break-after:auto}@page{size:letter;margin:.4in}}
+</style></head><body class="theme-tracker"><nav class="nav"><a href="index.html">All books</a> | <a href="../pdf/GWC_Scenario_Tracker.pdf">Print-ready PDF</a></nav><section class="page" id="page1"><div class="body"><header class="masthead"><svg viewBox="0 0 100 100" aria-hidden="true"><rect x="8" y="22" width="44" height="44" rx="7" fill="#fff" stroke="var(--ink)" stroke-width="3"/><circle cx="19" cy="33" r="4" fill="var(--ink)"/><circle cx="30" cy="44" r="4" fill="var(--ink)"/><circle cx="41" cy="55" r="4" fill="var(--ink)"/><rect x="48" y="40" width="44" height="44" rx="7" fill="var(--ink)"/><circle cx="59" cy="51" r="4" fill="#fff"/><circle cx="81" cy="51" r="4" fill="#fff"/><circle cx="70" cy="62" r="4" fill="#fff"/><circle cx="59" cy="73" r="4" fill="#fff"/><circle cx="81" cy="73" r="4" fill="#fff"/></svg><div><div class="paper">Scenario record<span>one sheet per game</span></div><div class="series">GREAT WAR COMMANDER</div><h1>Scenario Record</h1></div></header><p class="subtitle">Mark each line as the step resolves.</p><p class="edition">Scenario generator <span class="pipe">|</span> version 0.99 (rev. 8)</p><table class="form"><colgroup><col style="width:30.43%"><col style="width:34.78%"><col style="width:34.78%"></colgroup><thead><tr><th class=""></th><th class="">German</th><th class="">Allied</th></tr></thead><tbody><tr><td class="">Contingent</td><td class=""></td><td class=""></td></tr><tr><td class="">Quality and size</td><td class=""></td><td class=""></td></tr><tr><td class="">Point value, Initiative, Orders</td><td class=""></td><td class=""></td></tr><tr><td class="">Leaders</td><td class=""></td><td class=""></td></tr><tr><td class="">Supports bought</td><td class=""></td><td class=""></td></tr><tr><td class="">Posture and hand size</td><td class=""></td><td class=""></td></tr><tr><td class="">Fortifications</td><td class=""></td><td class=""></td></tr><tr><td class="">Telephone Firepower</td><td class=""></td><td class=""></td></tr><tr><td class="">Surrender and Discard Limit</td><td class=""></td><td class=""></td></tr><tr><td class="">Fate and Strategy decks</td><td class=""></td><td class=""></td></tr></tbody></table><h2>Generation checklist</h2><ol class="checklist"><li>Year <span class="blank" style="min-width:3.0em"></span>  Month <span class="blank" style="min-width:4.5em"></span></li><li>Map <span class="blank" style="min-width:3.0em"></span>  Narrow <span class="box"></span>  Wide <span class="box"></span></li><li>German contingent <span class="blank" style="min-width:4.5em"></span>  Allied set and contingent <span class="blank" style="min-width:4.5em"></span></li><li>Quality: German <span class="blank" style="min-width:3.0em"></span>  Allied <span class="blank" style="min-width:3.0em"></span></li><li>Open objective <span class="blank" style="min-width:3.0em"></span></li><li>Columns: German <span class="blank" style="min-width:3.0em"></span>  Allied <span class="blank" style="min-width:3.0em"></span>  Marker <span class="blank" style="min-width:3.0em"></span> toward <span class="blank" style="min-width:3.0em"></span></li><li>Leaders named <span class="blank" style="min-width:4.5em"></span></li><li>Supports bought, two each <span class="blank" style="min-width:4.5em"></span>  Marker <span class="blank" style="min-width:3.0em"></span> toward <span class="blank" style="min-width:3.0em"></span></li><li>Attacker <span class="blank" style="min-width:3.0em"></span>  Defender <span class="blank" style="min-width:3.0em"></span>  Recon <span class="box"></span></li><li>Fortifications <span class="blank" style="min-width:4.5em"></span></li><li>Air advantage <span class="blank" style="min-width:3.0em"></span>  Last call <span class="blank" style="min-width:4.5em"></span></li><li>Telephone: German <span class="blank" style="min-width:3.0em"></span>  Allied <span class="blank" style="min-width:3.0em"></span></li><li>Sudden Death <span class="blank" style="min-width:3.0em"></span>  Surrender: German <span class="blank" style="min-width:3.0em"></span>  Allied <span class="blank" style="min-width:3.0em"></span></li><li>Initiative card <span class="blank" style="min-width:3.0em"></span>  Discard: German <span class="blank" style="min-width:3.0em"></span>  Allied <span class="blank" style="min-width:3.0em"></span></li><li>First turn <span class="blank" style="min-width:3.0em"></span>  Result <span class="blank" style="min-width:4.5em"></span></li></ol><p class="form-line">Victory Point ledger: columns <span class="blank" style="min-width:3.0em"></span>  supports <span class="blank" style="min-width:3.0em"></span>  last call <span class="blank" style="min-width:3.0em"></span>  fortifications <span class="blank" style="min-width:3.0em"></span>  telephones <span class="blank" style="min-width:3.0em"></span>  final <span class="blank" style="min-width:3.0em"></span></p><p class="form-line">Gas by artillery <span class="box"></span>  Smoke markers <span class="box"></span>  Mortar and tank smoke <span class="box"></span>  Mortar and tank gas <span class="box"></span></p><p class="form-line">Result <span class="blank" style="min-width:4.5em"></span>  End Time <span class="blank" style="min-width:3.0em"></span>  Notes <span class="blank" style="min-width:13.5em"></span></p></div><footer><span><b>Scenario record</b> one sheet per game | Great War Commander scenario generator, version 0.99 (rev. 8)</span><span class="tab">1</span></footer></section></body></html>
