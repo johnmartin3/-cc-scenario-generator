@@ -127,7 +127,10 @@ input.bad{border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red)}
 .step.pending h2.step .num{background:var(--faint)}
 .step .book{font:9.6pt/1.35 'CC Serif',serif;color:#222;columns:2;column-gap:22px;margin:0 0 8px;padding-left:18px}
 .step .book li{break-inside:avoid;margin-bottom:2px}
-.result{font:10pt/1.4 'CC Narrow',sans-serif;margin:2px 0 3px}
+.rules{margin:0 0 6px}
+.rules summary{font:9pt 'CC Narrow',sans-serif;color:var(--grey);cursor:pointer;width:max-content}
+.rules[open] summary{margin-bottom:4px}
+.result{font:11pt/1.4 'CC Narrow',sans-serif;margin:2px 0 3px}
 .result a{color:var(--ink)}
 .redo{font-size:9pt;padding:2px 8px;font-weight:400}
 .notice{font:9.8pt 'CC Narrow',sans-serif;color:var(--red);margin:4px 0;border-left:3px solid var(--red);padding-left:8px}
@@ -185,12 +188,25 @@ table.calendar button.cell:hover{background:color-mix(in srgb,var(--ink) 18%,whi
 @keyframes wash{0%,30%{background:color-mix(in srgb,var(--red) 14%,transparent)}100%{background:transparent}}
 .die.landed{animation:land .3s ease-out}
 @keyframes land{0%{transform:scale(1.2)}100%{transform:scale(1)}}
-.rolling-panel{min-height:46px;scroll-margin-bottom:64px}
+.rolling-panel{min-height:30px;scroll-margin-bottom:64px}
 .rolling-panel button{margin-left:auto;font-weight:400;font-size:9pt}
 .background{border:1px solid var(--rule);border-left:3px solid var(--ink);padding:6px 10px 4px;margin:4px 0 8px;font:9.8pt/1.45 'CC Serif',serif;color:#222}
 .background p{margin:0 0 4px}
 .background .terrain{font:9.6pt/1.35 'CC Narrow',sans-serif;color:var(--grey)}
 @media (prefers-reduced-motion:reduce){.fresh,.result.fresh,.step.arrive,.die.landed{animation:none}}
+.popup{position:fixed;left:50%;top:26vh;transform:translateX(-50%);width:min(420px,92vw);box-sizing:border-box;z-index:20;background:var(--paper);border:1.2px solid var(--ink);border-top:5px double var(--ink);box-shadow:0 3px 14px rgba(0,0,0,.3);padding:12px 18px 14px;text-align:center;opacity:0;visibility:hidden;transition:opacity .15s,visibility 0s .15s}
+.popup.open{opacity:1;visibility:visible;transition:opacity .15s}
+.popup .kicker{font:700 10.5pt 'CC Narrow',sans-serif;letter-spacing:.03em;color:var(--grey);margin:0 0 8px}
+.popup .faces{display:flex;justify-content:center;align-items:center;gap:10px;min-height:76px}
+.popup .die{width:76px;height:76px}
+.popup .then,.popup .who{font:700 10pt 'CC Narrow',sans-serif;color:var(--grey);margin:0 2px}
+.popup .big{font:700 30pt/1.1 var(--display);color:var(--ink);margin:10px 0 0;min-height:1.1em;overflow-wrap:anywhere}
+.popup .big.long{font-size:22pt}
+.popup .big.no{color:var(--red)}
+.popup .why{font:10pt/1.35 'CC Narrow',sans-serif;color:var(--red);margin:4px 0 0}
+.popup button{margin-top:10px;font-weight:400;font-size:9pt}
+.popup-say{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;margin:0}
+@media (prefers-reduced-motion:reduce){.popup,.popup.open{transition:none}}
 .form-line{margin:6px 0}
 .form-line.print-only{display:none}
 .small.print-only{display:none}
@@ -218,10 +234,15 @@ table.calendar button.cell:hover{background:color-mix(in srgb,var(--ink) 18%,whi
 @media (max-width:40em){
   table.choices td.act{white-space:normal;width:auto}
   .step{overflow-x:auto}
+  .popup{top:18vh;padding:10px 12px 12px}
+  .popup .faces{min-height:60px}
+  .popup .die{width:60px;height:60px}
+  .popup .big{font-size:24pt}
+  .popup .big.long{font-size:19pt}
 }
 @media print{
   body{background:#fff}
-  .nav,.tracker-toggle,.sequence,.modebar,.record,button{display:none!important}
+  .nav,.tracker-toggle,.sequence,.modebar,.record,.popup,button{display:none!important}
   .desk{display:block;padding:0}
   .tracker{display:block!important;position:static;max-height:none;overflow:visible;box-shadow:none;margin:0;padding:0}
   .form-line.print-only,.small.print-only{display:block}
@@ -1212,7 +1233,7 @@ const THEATER = 'pac';
 const PEER_SRC = 'vendor/peerjs.min.js';
 const ui = { log: [], partial: null, seed: null, seedValid: false, decide: false, showTracker: false, busy: false,
   room: null, net: null, link: '', note: '', inviting: false, pending: 0,
-  shown: 0, timer: null, ticker: null, anim: null, quiet: null, seen: null, view: null };
+  shown: 0, timer: null, ticker: null, anim: null, quiet: null, seen: null, view: null, rulesOpen: new Set(), tail: false };
 const $ = id => document.getElementById(id);
 const h = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const arg = v => h(JSON.stringify(v));
@@ -1329,8 +1350,11 @@ function diceWidget(s, next, caption) {
   const hint = { 'two-digit': partial ? 'one more die' : 'white, colored: 35', 'two-dice': 'two dice or their sum: 7', 'two-dice-off': 'Japan then Allies: 4 2', 'leader-dice': 'colored, white: 5 2', die: 'one die: 4' }[kind];
   const notice = partial ? `<p class="notice ok">${h(rollText(partial.roll, 'two-digit'))} shares its result: roll one more die.</p>`
     : (last && last.rejected ? `<p class="notice">${h(rollText(last.roll, kind))}: ${h(last.rejected)}</p>` : '');
+  /* Two or more rolls left in the step: one button rolls them all, another rolls once. */
+  const whole = !partial && stepRolls(next) > 1;
   return `<div class="dice" data-dice="${h(key)}"><div class="faces">${facesHtml(shown, kind)}</div>` +
-    `<button class="primary" data-action="roll" data-key="${h(key)}">${partial ? 'Roll one more die' : 'Roll'}</button>` +
+    (whole ? `<button class="primary" data-action="roll-step">Roll this step</button><button data-action="roll" data-key="${h(key)}">Roll once</button>`
+      : `<button class="primary" data-action="roll" data-key="${h(key)}">${partial ? 'Roll one more die' : 'Roll'}</button>`) +
     `<label>or your dice <input data-input="dice" data-key="${h(key)}" placeholder="${h(hint)}" size="${partial ? 8 : 20}" inputmode="numeric" autocomplete="off"></label>` +
     `<button data-action="use" data-key="${h(key)}">Use my dice</button>${caption ? `<span class="caption">${caption}</span>` : ''}</div>${notice}`;
 }
@@ -1403,7 +1427,8 @@ function animateThen(key, kind, done) {
 }
 
 /* ---------- paced reveal: new entries reach the screen one at a time ---------- */
-const PACE = { frame: 75, tumble: 900, land: 350, after: 350, rejected: 900, choice: 700, ack: 400, campaign: 1200 };
+/* read: how long a result card stays up; it is reading time, so reduced motion does not shorten it. */
+const PACE = { frame: 75, tumble: 800, land: 250, read: 1100, rejected: 1500, bought: 900, choice: 700, ack: 400, campaign: 1200 };
 const DICE = ['two-digit', 'two-dice', 'two-dice-off', 'leader-dice', 'die'];
 const SKIP = '<button class="primary" data-action="skip">Show the rest now</button>';
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -1411,7 +1436,8 @@ function calm() { return !!(window.matchMedia && window.matchMedia('(prefers-red
 function revealing() { return ui.shown < ui.log.length; }
 function stopReveal() {
   clearTimeout(ui.timer); clearInterval(ui.ticker);
-  ui.timer = null; ui.ticker = null; ui.anim = null;
+  ui.timer = null; ui.ticker = null; ui.anim = null; ui.tail = false;
+  hideCard();
 }
 function skipReveal() { stopReveal(); ui.shown = ui.log.length; ui.quiet = null; render(); }
 /* A changed log keeps on screen only the entries it shares with what is already shown. */
@@ -1422,8 +1448,14 @@ function setLog(log) {
   ui.log = log;
   ui.shown = k;
 }
-function hold(ms, then) { ui.timer = setTimeout(() => { ui.timer = null; then(); }, calm() ? Math.min(ms, 450) : ms); }
+/* tail: the hold after the last entry on screen, while its card is still up. */
+function hold(ms, then, full) {
+  ui.tail = !revealing();
+  ui.timer = setTimeout(() => { ui.timer = null; ui.tail = false; then(); }, calm() && !full ? Math.min(ms, 450) : ms);
+}
 function reveal() {
+  /* New entries during the last hold go on at once, so the buttons on screen are never out of date. */
+  if (ui.timer && ui.tail) { clearTimeout(ui.timer); ui.timer = null; ui.tail = false; }
   if (ui.timer || ui.ticker) return;
   if (!revealing()) { ui.shown = ui.log.length; render(); return; }
   advance();
@@ -1431,16 +1463,23 @@ function reveal() {
 function advance() {
   if (!revealing() || document.hidden) { stopReveal(); ui.shown = ui.log.length; ui.quiet = null; render(); scrollToCurrent(); return; }
   const i = ui.shown, e = ui.log[i];
-  const need = E.replay(data, ui.log.slice(0, i)).next.need;
-  if (Array.isArray(e.roll) && DICE.includes(need)) { tumble(i, e, need); return; }
+  const before = E.replay(data, ui.log.slice(0, i));
+  const n = before.next;
+  if (Array.isArray(e.roll) && DICE.includes(n.need)) { tumble(i, e, before); return; }
   ui.shown = i + 1;
   render(); follow();
+  const c = boughtCard(before, n, e, ui.view);
+  if (c) { showCard(Object.assign(c, { more: ui.log.length - i > 1 }), true); announce(c); hold(PACE.bought, advance, true); return; }
+  hideCard();
   const bare = Object.keys(e).every(key => key === 'step' || key === 'side' || key === 'purpose');
   hold((bare ? PACE.ack : PACE.choice) + (e.step === 'campaign' ? PACE.campaign : 0), advance);
 }
-/* The dice tumble and land on the entry's faces, then its result pops in. A third die waits for the first two. */
-function tumble(i, e, kind) {
-  const roll = e.roll;
+/* The dice tumble on the card and land on the entry's faces; then the result shows large and its line settles into the step.
+   A third die waits for the first two. */
+function tumble(i, e, before) {
+  const n = before.next, kind = n.need, roll = e.roll;
+  const kicker = rollKicker(before, n);
+  const more = ui.log.length - i > 1;
   let fixed = 0;
   if (ui.quiet && ui.quiet.index === i && ui.quiet.entry === JSON.stringify(e)) fixed = Math.min(ui.quiet.fixed, roll.length);
   ui.quiet = null;
@@ -1449,15 +1488,20 @@ function tumble(i, e, kind) {
     ui.anim = null;
     ui.shown = i + 1;
     render(); follow();
-    const last = ui.view.rolls[ui.view.rolls.length - 1];
-    /* A rejected roll leaves its notice up a moment; an accepted campaign leaves time for its background. */
-    hold(PACE.after + (last && last.rejected ? PACE.rejected : e.step === 'campaign' ? PACE.campaign : 0), advance);
+    const c = Object.assign({ kicker, faces: facesHtml(roll, kind), more }, rollResult(before, n, ui.view));
+    showCard(c);
+    announce(c);
+    /* A rejected roll stays up longer; an accepted campaign then leaves the page clear a moment for its background. */
+    hold(c.no ? PACE.rejected : PACE.read, () => {
+      if (e.step === 'campaign' && !c.no) { hideCard(); hold(PACE.campaign, advance); } else advance();
+    }, true);
   };
   const stage = k => {
     if (k >= stages.length) { finish(); return; }
     const upto = stages[k], from = k ? stages[k - 1] : fixed;
     ui.anim = { kind, roll, upto, from, rolling: from < upto && !calm() };
     render(); follow();
+    showCard({ kicker, faces: animFaces(ui.anim), more }, k === 0);
     if (!ui.anim.rolling) { hold(from < upto ? PACE.land : 0, () => stage(k + 1)); return; }
     let ticks = 0;
     ui.ticker = setInterval(() => {
@@ -1474,19 +1518,88 @@ function animFaces(a) {
   return facesHtml(faces, a.kind, faces.map((v, k) => k < a.from ? '' : a.rolling ? 'rolling' : 'landed'));
 }
 function paint() {
-  const box = document.querySelector('#rolling .faces');
+  const box = document.querySelector('#popup .faces');
   if (box && ui.anim) box.innerHTML = animFaces(ui.anim);
 }
 function rollingPanel(s) {
   const n = s.next;
-  let faces = '', notice = '';
+  let notice = '';
   if (DICE.includes(n.need)) {
     const rolls = s.rolls.filter(r => r.step === n.step && r.side === n.side);
     const last = rolls.length ? rolls[rolls.length - 1] : null;
-    faces = ui.anim ? animFaces(ui.anim) : facesHtml(last && last.rejected ? last.roll : null, n.need);
     if (last && last.rejected) notice = `<p class="notice">${h(rollText(last.roll, n.need))}: ${h(last.rejected)}</p>`;
   }
-  return `<div class="dice rolling-panel" id="rolling">${faces ? `<div class="faces">${faces}</div>` : ''}<button data-action="skip">Show the rest now</button></div>${notice}`;
+  return `<div class="dice rolling-panel" id="rolling"><button data-action="skip">Show the rest now</button></div>${notice}`;
+}
+
+/* ---------- the result card: each roll and purchase, large, over the page ---------- */
+const ROLL_LABEL = { campaign: 'Campaign', month: 'Month', pair: 'Opponents', players: 'Players', conditions: 'Conditions', map: 'Map', orientation: 'Map orientation',
+  edge: 'Map edges', formation: 'formation', quality: 'quality', size: 'size' };
+const ROLLOFF_LABEL = { support_first: 'Who buys first', initiative: 'Initiative' };
+const cap = t => { t = String(t == null ? '' : t); return t.charAt(0).toUpperCase() + t.slice(1); };
+function rollKicker(s, n) {
+  if (n.step === 'rolloff') return ROLLOFF_LABEL[n.purpose] || 'Roll-off';
+  const label = n.step === 'leader' ? 'leader ' + (s.leaders[n.side].length + 1) + ' of ' + s.columns[n.side].leaders : ROLL_LABEL[n.step] || n.step;
+  return n.side == null ? cap(label) : sideName(s, n.side) + ': ' + label;
+}
+/* The large line for a roll, from the replayed state just after it. */
+function rollResult(before, n, after) {
+  const r = after.rolls.filter(x => x.step === n.step && x.side === n.side && !x.only).pop();
+  if (!r) return { big: '' };
+  if (r.rejected) return { big: 'Roll again', no: true, why: r.rejected.replace(/\s*Roll again\.?$/, '') };
+  if (n.step === 'leader') { const got = after.leaders[n.side]; return { big: leaderText(got[got.length - 1]) }; }
+  if (n.step === 'edge') return { big: 'Japan takes ' + r.result };
+  return { big: cap(r.result) };
+}
+/* Purchases get a card too; acknowledgements, deployment and chosen table rows do not. */
+function boughtCard(before, n, e, after) {
+  const who = n.side == null ? '' : sideName(before, n.side);
+  if (n.step === 'support') {
+    if (!e.buy) return { kicker: who, big: 'Passes' };
+    const p = after.purchases[n.side];
+    return { kicker: who + ' buys', big: p[p.length - 1].name };
+  }
+  if (n.step === 'last_call') {
+    if (!e.buy) return { kicker: who + ': last call', big: 'No purchase' };
+    const p = after.purchases[n.side];
+    return { kicker: who + ': last call', big: p[p.length - 1].name };
+  }
+  if (n.step === 'fortification' && e.buy) return { kicker: who + ' buys', big: after.fortifications[after.fortifications.length - 1].name };
+  if (n.step === 'sighting') return e.count ? { kicker: 'Japan buys', big: plural(e.count, 'Sighting marker') } : { kicker: 'Japan', big: 'No Sighting markers' };
+  return null;
+}
+function showCard(c, fresh) {
+  const box = $('popup');
+  if (!box) return;
+  const big = c.big == null ? '' : String(c.big);
+  box.innerHTML = `<div class="inner${fresh ? ' fresh' : ''}"><p class="kicker">${h(c.kicker)}</p>` +
+    (c.faces ? `<div class="faces">${c.faces}</div>` : '') +
+    `<p class="big${c.no ? ' no' : ''}${big.length > 28 ? ' long' : ''}">${h(big)}</p>` +
+    (c.why ? `<p class="why">${h(c.why)}</p>` : '') +
+    (c.more ? '<button data-action="skip">Show the rest now</button>' : '') + '</div>';
+  box.classList.add('open');
+}
+function hideCard() { const box = $('popup'); if (box) box.classList.remove('open'); }
+/* Screen readers hear each result once, not every frame of the tumble. */
+function announce(c) { const say = $('popup-say'); if (say) say.textContent = [c.kicker, c.big, c.why].filter(Boolean).join('. '); }
+/* "Roll this step": every die left in the current step that this page may roll. */
+function stepStop(step) {
+  const me = ui.room ? ui.room.player : null;
+  return (n, st) => {
+    if (currentStep(n) !== step || !DICE.includes(n.need)) return true;
+    if (!ui.room) return false;
+    const o = R.ownerPlayer(THEATER, n, st);
+    return o != null && o !== me;
+  };
+}
+function stepRolls(next) {
+  return E.autoFill(data, ui.log, E.mulberry32(1), { decidePurchases: false, stop: stepStop(currentStep(next)) }).length - ui.log.length;
+}
+function runStep() {
+  const step = currentStep(E.replay(data, ui.log).next);
+  const out = E.autoFill(data, ui.log, E.mulberry32((Date.now() ^ (Math.random() * 4294967296)) >>> 0), { decidePurchases: false, stop: stepStop(step) });
+  ui.partial = null;
+  commitEntries(out.slice(ui.log.length));
 }
 /* Keep the newest result in view while the page rolls. */
 function follow() {
@@ -1784,7 +1897,7 @@ function leaderPanel(s, n) {
     (row.length > 1 ? `<td>${cell(row[0])}</td><td>${cell(row[1])}</td>` : `<td colspan="2">${cell(row[0])}</td>`) + '</tr>').join('');
   const sign = n.modifier >= 0 ? '+' : '-';
   return `<div class="cols">${columnCard(s, 0)}${columnCard(s, 1)}</div>` +
-    `<p class="form-line"><b>${h(sideName(s, n.side))}</b>, leader ${s.leaders[n.side].length + 1} of ${col.leaders}: roll two dice. The colored die picks the row, modifier ${sign}${Math.abs(n.modifier)} (year ${col.start.slice(0, 4)}, ${h(col.quality)}); the white die picks the name. If both dice show 6, the colored die counts as 7. A name already taken gives the other on its row; if both are taken, roll again. ${h(n.profile)} leader table.</p>` +
+    `<p class="form-line"><b>${h(sideName(s, n.side))}</b>, leader ${s.leaders[n.side].length + 1} of ${col.leaders}. The colored die, modifier ${sign}${Math.abs(n.modifier)} (year ${col.start.slice(0, 4)}, ${h(col.quality)}), picks the row; the white die picks the name. ${h(n.profile)} leader table.</p>` +
     `<table class="choices dense leaders"><thead><tr><th>Colored die</th><th>White 1-3</th><th>White 4-6</th></tr></thead><tbody>${rows}</tbody></table>` + diceWidget(s, n);
 }
 function supportPanel(s, n, lastCall) {
@@ -2061,6 +2174,7 @@ function handleClick(ev) {
     }
     case 'decide': { if (ui.room) return; ui.decide = true; runAuto(); return; }
     case 'auto': runAuto(); return;
+    case 'roll-step': runStep(); return;
     case 'skip': skipReveal(); return;
     case 'redo': ui.partial = null; truncateTo(value); return;
     case 'undo': ui.partial = null; truncateTo(ui.log.length - 1); return;
@@ -2104,6 +2218,7 @@ function handleChange(ev) {
   if (input.dataset.input === 'decide') { ui.decide = input.checked; save(); }
 }
 function handleKey(ev) {
+  if (ev.key === 'Escape' && revealing()) { skipReveal(); return; }
   if (ev.key !== 'Enter') return;
   const input = ev.target;
   if (input.dataset.input === 'dice') { ev.preventDefault(); const button = input.parentElement.nextElementSibling; if (button) button.click(); }
@@ -2131,7 +2246,8 @@ function render() {
     if (status === 'pending') return;
     const lines = summaryLines(n, s);
     let body = '';
-    if (status === 'current') body += `<ol class="book">${step.sentences.map(t => `<li>${h(t)}</li>`).join('')}</ol>`;
+    if (status === 'current') body += `<details class="rules" data-step="${n}"${ui.rulesOpen.has(n) ? ' open' : ''}><summary>Rules for this step</summary>` +
+      `<ol class="book">${step.sentences.map(t => `<li>${h(t)}</li>`).join('')}</ol></details>`;
     lines.forEach((l, k) => {
       body += `<p class="result${mark(n + '|' + l)}">${l}</p>`;
       if (n === 1 && k === 0 && s.campaign) body += backgroundHtml(s.campaign, mark('background|' + s.campaign.id));
@@ -2151,6 +2267,12 @@ function render() {
 }
 
 /* ---------- start ---------- */
+for (const [id, live] of [['popup', false], ['popup-say', true]]) {
+  const el = document.createElement(live ? 'p' : 'div');
+  el.id = id; el.className = id;
+  if (live) el.setAttribute('aria-live', 'polite');
+  document.body.appendChild(el);
+}
 load();
 ui.shown = ui.log.length;
 const hash = new URLSearchParams(location.hash.replace(/^#/, ''));
@@ -2166,6 +2288,12 @@ else if (hash.get('seed') && !ui.log.length) {
 document.addEventListener('click', handleClick);
 document.addEventListener('change', handleChange);
 document.addEventListener('keydown', handleKey);
+/* toggle does not bubble: listen in the capture phase. The open rules stay open across re-renders. */
+document.addEventListener('toggle', ev => {
+  const d = ev.target;
+  if (!d.matches || !d.matches('details.rules')) return;
+  if (d.open) ui.rulesOpen.add(Number(d.dataset.step)); else ui.rulesOpen.delete(Number(d.dataset.step));
+}, true);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && ui.net) ui.net.wake(); });
 $('tracker-toggle').addEventListener('click', () => { ui.showTracker = !ui.showTracker; document.body.classList.toggle('show-tracker', ui.showTracker); });
 render();
